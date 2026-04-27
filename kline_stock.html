@@ -423,8 +423,6 @@
         let animationId;
         let isPumping = false;
         let isCrashing = false;
-        let pumpDirection = 1;
-        let crashDirection = -1;
         let frameCount = 0;
 
         const candlestickCount = 50;
@@ -436,28 +434,142 @@
             canvas.height = rect.height;
         }
 
+        function getRandomCandlestickType() {
+            const types = [
+                { name: 'bigGreen', probability: 0.15 },
+                { name: 'bigRed', probability: 0.15 },
+                { name: 'mediumGreen', probability: 0.2 },
+                { name: 'mediumRed', probability: 0.2 },
+                { name: 'smallGreen', probability: 0.1 },
+                { name: 'smallRed', probability: 0.1 },
+                { name: 'doji', probability: 0.05 },
+                { name: 'longUpperShadow', probability: 0.025 },
+                { name: 'longLowerShadow', probability: 0.025 }
+            ];
+            
+            const random = Math.random();
+            let cumulative = 0;
+            
+            for (const type of types) {
+                cumulative += type.probability;
+                if (random <= cumulative) {
+                    return type.name;
+                }
+            }
+            
+            return 'mediumGreen';
+        }
+
+        function generateCandlestick(prevClose, volatility = 1, trend = 0) {
+            const type = getRandomCandlestickType();
+            let open, close, high, low, bodySize, upperShadow, lowerShadow;
+            
+            const baseVolatility = volatility * 2;
+            const trendBias = trend * baseVolatility;
+            
+            open = prevClose + (Math.random() - 0.5) * baseVolatility * 0.3 + trendBias * 0.2;
+            
+            switch(type) {
+                case 'bigGreen':
+                    bodySize = baseVolatility * (1.5 + Math.random() * 1.5) + trendBias;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.5;
+                    lowerShadow = Math.random() * baseVolatility * 0.3;
+                    break;
+                    
+                case 'bigRed':
+                    bodySize = baseVolatility * (1.5 + Math.random() * 1.5) - trendBias;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.3;
+                    lowerShadow = Math.random() * baseVolatility * 0.5;
+                    break;
+                    
+                case 'mediumGreen':
+                    bodySize = baseVolatility * (0.5 + Math.random() * 0.8) + trendBias * 0.5;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.4;
+                    lowerShadow = Math.random() * baseVolatility * 0.4;
+                    break;
+                    
+                case 'mediumRed':
+                    bodySize = baseVolatility * (0.5 + Math.random() * 0.8) - trendBias * 0.5;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.4;
+                    lowerShadow = Math.random() * baseVolatility * 0.4;
+                    break;
+                    
+                case 'smallGreen':
+                    bodySize = baseVolatility * (0.1 + Math.random() * 0.3) + trendBias * 0.3;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.2;
+                    lowerShadow = Math.random() * baseVolatility * 0.2;
+                    break;
+                    
+                case 'smallRed':
+                    bodySize = baseVolatility * (0.1 + Math.random() * 0.3) - trendBias * 0.3;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * baseVolatility * 0.2;
+                    lowerShadow = Math.random() * baseVolatility * 0.2;
+                    break;
+                    
+                case 'doji':
+                    close = open + (Math.random() - 0.5) * baseVolatility * 0.1;
+                    upperShadow = baseVolatility * (0.5 + Math.random() * 1);
+                    lowerShadow = baseVolatility * (0.5 + Math.random() * 1);
+                    break;
+                    
+                case 'longUpperShadow':
+                    bodySize = baseVolatility * (0.2 + Math.random() * 0.4);
+                    close = open + (Math.random() > 0.5 ? bodySize : -bodySize);
+                    upperShadow = baseVolatility * (1 + Math.random() * 1.5);
+                    lowerShadow = Math.random() * baseVolatility * 0.3;
+                    break;
+                    
+                case 'longLowerShadow':
+                    bodySize = baseVolatility * (0.2 + Math.random() * 0.4);
+                    close = open + (Math.random() > 0.5 ? bodySize : -bodySize);
+                    upperShadow = Math.random() * baseVolatility * 0.3;
+                    lowerShadow = baseVolatility * (1 + Math.random() * 1.5);
+                    break;
+                    
+                default:
+                    bodySize = baseVolatility * (0.5 + Math.random() * 0.8);
+                    close = open + (Math.random() > 0.5 ? bodySize : -bodySize);
+                    upperShadow = Math.random() * baseVolatility * 0.4;
+                    lowerShadow = Math.random() * baseVolatility * 0.4;
+            }
+            
+            high = Math.max(open, close) + upperShadow;
+            low = Math.min(open, close) - lowerShadow;
+            
+            const volumeMultiplier = type.includes('big') ? 1.5 : 
+                                    type.includes('long') ? 1.2 : 1;
+            const vol = Math.floor((800 + Math.random() * 1400) * volumeMultiplier);
+            
+            return {
+                open: open,
+                high: high,
+                low: low,
+                close: close,
+                volume: vol,
+                isGreen: close >= open,
+                type: type
+            };
+        }
+
         function initCandlesticks() {
             candlesticks.length = 0;
             let price = basePrice;
+            let trend = 0;
             
             for (let i = 0; i < candlestickCount; i++) {
-                const open = price;
-                const change = (Math.random() - 0.5) * 5;
-                const close = open + change;
-                const high = Math.max(open, close) + Math.random() * 3;
-                const low = Math.min(open, close) - Math.random() * 3;
-                const vol = Math.floor(800 + Math.random() * 1400);
+                if (Math.random() < 0.1) {
+                    trend = (Math.random() - 0.5) * 2;
+                }
                 
-                candlesticks.push({
-                    open: open,
-                    high: high,
-                    low: low,
-                    close: close,
-                    volume: vol,
-                    isGreen: close >= open
-                });
-                
-                price = close;
+                const candle = generateCandlestick(price, 1, trend);
+                candlesticks.push(candle);
+                price = candle.close;
             }
             
             currentPrice = price;
@@ -468,14 +580,19 @@
             initialPrice = basePrice;
         }
 
-        function updatePrice(change) {
+        function updatePrice(change, candleData = null) {
             previousPrice = currentPrice;
             currentPrice += change;
             
             if (currentPrice > highPrice) highPrice = currentPrice;
             if (currentPrice < lowPrice) lowPrice = currentPrice;
             
-            volume = Math.floor(800 + Math.random() * 1400);
+            if (candleData) {
+                volume = candleData.volume;
+            } else {
+                volume = Math.floor(800 + Math.random() * 1400);
+            }
+            
             updateDisplay();
         }
 
@@ -505,18 +622,18 @@
             }
         }
 
-        function addCandlestick() {
-            const isGreen = currentPrice >= previousPrice;
-            
-            candlesticks.shift();
-            candlesticks.push({
+        function addCandlestick(candleData = null) {
+            const candle = candleData || {
                 open: previousPrice,
                 high: Math.max(previousPrice, currentPrice, highPrice),
                 low: Math.min(previousPrice, currentPrice, lowPrice),
                 close: currentPrice,
                 volume: volume,
-                isGreen: isGreen
-            });
+                isGreen: currentPrice >= previousPrice
+            };
+            
+            candlesticks.shift();
+            candlesticks.push(candle);
             
             openPrice = currentPrice;
             highPrice = currentPrice;
@@ -627,29 +744,191 @@
         function animateNormal() {
             frameCount++;
             
-            const change = (Math.random() - 0.5) * 2;
-            updatePrice(change);
+            const volatility = 1;
+            const trend = Math.random() > 0.9 ? (Math.random() - 0.5) * 1.5 : 0;
+            const candle = generateCandlestick(previousPrice, volatility, trend);
             
-            if (frameCount % 30 === 0) {
-                addCandlestick();
-                frameCount = 0;
+            const totalChange = candle.close - previousPrice;
+            const steps = 30;
+            const changePerStep = totalChange / steps;
+            
+            const currentStep = frameCount % steps;
+            
+            if (currentStep === 0 && frameCount > 0) {
+                addCandlestick(candle);
+                previousPrice = candle.close;
+                currentPrice = candle.close;
+                highPrice = Math.max(highPrice, candle.high);
+                lowPrice = Math.min(lowPrice, candle.low);
+                volume = candle.volume;
+                updateDisplay();
+            } else {
+                updatePrice(changePerStep, candle);
             }
             
             draw();
             animationId = requestAnimationFrame(animateNormal);
         }
 
+        function generatePumpCandlestick(prevClose, intensity) {
+            const types = ['bigGreen', 'bigGreen', 'bigGreen', 'mediumGreen', 'smallGreen', 'longLowerShadow'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            const volatility = 3 + intensity * 2;
+            const trendBias = intensity * 3;
+            
+            let open, close, high, low, bodySize, upperShadow, lowerShadow;
+            
+            open = prevClose + (Math.random() - 0.3) * volatility * 0.3;
+            
+            switch(type) {
+                case 'bigGreen':
+                    bodySize = volatility * (2 + Math.random() * 2) + trendBias;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * volatility * 0.5;
+                    lowerShadow = Math.random() * volatility * 0.2;
+                    break;
+                    
+                case 'mediumGreen':
+                    bodySize = volatility * (1 + Math.random() * 1.5) + trendBias * 0.8;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * volatility * 0.4;
+                    lowerShadow = Math.random() * volatility * 0.3;
+                    break;
+                    
+                case 'smallGreen':
+                    bodySize = volatility * (0.3 + Math.random() * 0.7) + trendBias * 0.5;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * volatility * 0.3;
+                    lowerShadow = Math.random() * volatility * 0.2;
+                    break;
+                    
+                case 'longLowerShadow':
+                    bodySize = volatility * (0.5 + Math.random() * 1) + trendBias * 0.6;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * volatility * 0.3;
+                    lowerShadow = volatility * (0.8 + Math.random() * 1.2);
+                    break;
+                    
+                default:
+                    bodySize = volatility * (1.5 + Math.random() * 1.5) + trendBias;
+                    close = open + bodySize;
+                    upperShadow = Math.random() * volatility * 0.5;
+                    lowerShadow = Math.random() * volatility * 0.2;
+            }
+            
+            high = Math.max(open, close) + upperShadow;
+            low = Math.min(open, close) - lowerShadow;
+            
+            const vol = Math.floor((1500 + Math.random() * 2500) * (1 + intensity * 0.5));
+            
+            return {
+                open: open,
+                high: high,
+                low: low,
+                close: close,
+                volume: vol,
+                isGreen: close >= open,
+                type: type
+            };
+        }
+
+        function generateCrashCandlestick(prevClose, intensity) {
+            const types = ['bigRed', 'bigRed', 'bigRed', 'mediumRed', 'smallRed', 'longUpperShadow'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            const volatility = 3 + intensity * 2;
+            const trendBias = intensity * 3;
+            
+            let open, close, high, low, bodySize, upperShadow, lowerShadow;
+            
+            open = prevClose + (Math.random() - 0.7) * volatility * 0.3;
+            
+            switch(type) {
+                case 'bigRed':
+                    bodySize = volatility * (2 + Math.random() * 2) + trendBias;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * volatility * 0.2;
+                    lowerShadow = Math.random() * volatility * 0.5;
+                    break;
+                    
+                case 'mediumRed':
+                    bodySize = volatility * (1 + Math.random() * 1.5) + trendBias * 0.8;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * volatility * 0.3;
+                    lowerShadow = Math.random() * volatility * 0.4;
+                    break;
+                    
+                case 'smallRed':
+                    bodySize = volatility * (0.3 + Math.random() * 0.7) + trendBias * 0.5;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * volatility * 0.2;
+                    lowerShadow = Math.random() * volatility * 0.3;
+                    break;
+                    
+                case 'longUpperShadow':
+                    bodySize = volatility * (0.5 + Math.random() * 1) + trendBias * 0.6;
+                    close = open - bodySize;
+                    upperShadow = volatility * (0.8 + Math.random() * 1.2);
+                    lowerShadow = Math.random() * volatility * 0.3;
+                    break;
+                    
+                default:
+                    bodySize = volatility * (1.5 + Math.random() * 1.5) + trendBias;
+                    close = open - bodySize;
+                    upperShadow = Math.random() * volatility * 0.2;
+                    lowerShadow = Math.random() * volatility * 0.5;
+            }
+            
+            high = Math.max(open, close) + upperShadow;
+            low = Math.min(open, close) - lowerShadow;
+            
+            const vol = Math.floor((1500 + Math.random() * 2500) * (1 + intensity * 0.5));
+            
+            return {
+                open: open,
+                high: high,
+                low: low,
+                close: close,
+                volume: vol,
+                isGreen: close >= open,
+                type: type
+            };
+        }
+
         function animatePump() {
             frameCount++;
             
-            const baseChange = 5 * pumpDirection;
-            const randomFactor = Math.random() * 3;
-            const change = baseChange + randomFactor;
+            const progress = frameCount / 100;
+            let intensity;
             
-            updatePrice(change);
+            if (progress < 0.3) {
+                intensity = progress * 3.33;
+            } else if (progress < 0.7) {
+                intensity = 1 + (progress - 0.3) * 2.5;
+            } else {
+                intensity = 2 - (progress - 0.7) * 6.67;
+                if (Math.random() < 0.3) {
+                    intensity = -intensity * 0.3;
+                }
+            }
             
-            if (frameCount % 15 === 0) {
-                addCandlestick();
+            const candle = generatePumpCandlestick(previousPrice, Math.max(0.5, intensity));
+            const totalChange = candle.close - previousPrice;
+            const steps = 15;
+            const currentStep = frameCount % steps;
+            const changePerStep = totalChange / steps;
+            
+            if (currentStep === 0 && frameCount > 0) {
+                addCandlestick(candle);
+                previousPrice = candle.close;
+                currentPrice = candle.close;
+                highPrice = Math.max(highPrice, candle.high);
+                lowPrice = Math.min(lowPrice, candle.low);
+                volume = candle.volume;
+                updateDisplay();
+            } else {
+                updatePrice(changePerStep, candle);
             }
             
             if (frameCount === 5) {
@@ -658,15 +937,10 @@
             
             if (frameCount === 100) {
                 isPumping = false;
-                pumpDirection = 1;
                 frameCount = 0;
                 enableButtons();
                 startNormalAnimation();
                 return;
-            }
-            
-            if (frameCount > 60) {
-                pumpDirection = Math.random() > 0.3 ? 1 : -0.5;
             }
             
             draw();
@@ -676,14 +950,36 @@
         function animateCrash() {
             frameCount++;
             
-            const baseChange = 5 * crashDirection;
-            const randomFactor = Math.random() * 3;
-            const change = baseChange - randomFactor;
+            const progress = frameCount / 100;
+            let intensity;
             
-            updatePrice(change);
+            if (progress < 0.3) {
+                intensity = progress * 3.33;
+            } else if (progress < 0.7) {
+                intensity = 1 + (progress - 0.3) * 2.5;
+            } else {
+                intensity = 2 - (progress - 0.7) * 6.67;
+                if (Math.random() < 0.3) {
+                    intensity = -intensity * 0.3;
+                }
+            }
             
-            if (frameCount % 15 === 0) {
-                addCandlestick();
+            const candle = generateCrashCandlestick(previousPrice, Math.max(0.5, intensity));
+            const totalChange = candle.close - previousPrice;
+            const steps = 15;
+            const currentStep = frameCount % steps;
+            const changePerStep = totalChange / steps;
+            
+            if (currentStep === 0 && frameCount > 0) {
+                addCandlestick(candle);
+                previousPrice = candle.close;
+                currentPrice = candle.close;
+                highPrice = Math.max(highPrice, candle.high);
+                lowPrice = Math.min(lowPrice, candle.low);
+                volume = candle.volume;
+                updateDisplay();
+            } else {
+                updatePrice(changePerStep, candle);
             }
             
             if (frameCount === 5) {
@@ -692,15 +988,10 @@
             
             if (frameCount === 100) {
                 isCrashing = false;
-                crashDirection = -1;
                 frameCount = 0;
                 enableButtons();
                 startNormalAnimation();
                 return;
-            }
-            
-            if (frameCount > 60) {
-                crashDirection = Math.random() > 0.3 ? -1 : 0.5;
             }
             
             draw();
@@ -825,8 +1116,6 @@
             frameCount = 0;
             isPumping = false;
             isCrashing = false;
-            pumpDirection = 1;
-            crashDirection = -1;
             
             initCandlesticks();
             updateDisplay();

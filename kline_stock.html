@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票K线图动态模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #fff;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .info-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .info-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .info-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .info-card h3 {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .info-card .value {
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+
+        #currentPrice {
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        #priceChange {
+            color: #00ff88;
+        }
+
+        #priceChange.negative {
+            color: #ff4757;
+        }
+
+        #volume {
+            color: #ffd93d;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #klineCanvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .price-tag {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .price-tag.negative {
+            background: rgba(255, 71, 87, 0.2);
+            color: #ff4757;
+            border: 1px solid rgba(255, 71, 87, 0.3);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-pump {
+            background: linear-gradient(135deg, #00ff88 0%, #00d9ff 100%);
+            color: #1a1a2e;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+
+        .btn-pump:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(0, 255, 136, 0.8);
+        }
+
+        .btn-crash {
+            background: linear-gradient(135deg, #ff4757 0%, #ff6b6b 100%);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.5);
+        }
+
+        .btn-crash:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(255, 71, 87, 0.8);
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #ffd93d 0%, #ff9f43 100%);
+            color: #1a1a2e;
+            box-shadow: 0 0 20px rgba(255, 217, 61, 0.5);
+        }
+
+        .btn-reset:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px rgba(255, 217, 61, 0.8);
+        }
+
+        .effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: float 3s ease-out forwards;
+        }
+
+        @keyframes float {
+            0% {
+                opacity: 1;
+                transform: translateY(0) rotate(0deg) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-200px) rotate(720deg) scale(0);
+            }
+        }
+
+        .screen-flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+            opacity: 0;
+            transition: opacity 0.1s;
+        }
+
+        .screen-flash.active {
+            animation: flash 0.5s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+
+        .pump-text {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: bold;
+            color: #00ff88;
+            text-shadow: 0 0 50px rgba(0, 255, 136, 0.8);
+            z-index: 1001;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .pump-text.active {
+            animation: pumpTextAnim 1.5s ease-out forwards;
+        }
+
+        @keyframes pumpTextAnim {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.2);
+            }
+            80% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(1.5);
+            }
+        }
+
+        .crash-text {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: bold;
+            color: #ff4757;
+            text-shadow: 0 0 50px rgba(255, 71, 87, 0.8);
+            z-index: 1001;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .crash-text.active {
+            animation: crashTextAnim 1.5s ease-out forwards;
+        }
+
+        @keyframes crashTextAnim {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.2);
+            }
+            80% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(1.5);
+            }
+        }
+
+        .chart-container.shaking {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+
+        .chart-container.pumping {
+            animation: pump 0.5s ease-in-out;
+        }
+
+        @keyframes pump {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .info-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .chart-container {
+                height: 400px;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="effects" id="effects"></div>
+    <div class="screen-flash" id="screenFlash"></div>
+    <div class="pump-text" id="pumpText">暴涨 🚀</div>
+    <div class="crash-text" id="crashText">崩盘 💀</div>
+
+    <div class="container">
+        <h1>📈 股票K线图动态模拟器</h1>
+        
+        <div class="info-panel">
+            <div class="info-card">
+                <h3>当前价格</h3>
+                <div class="value" id="currentPrice">100.00</div>
+            </div>
+            <div class="info-card">
+                <h3>涨跌额</h3>
+                <div class="value" id="priceChange">0.00</div>
+            </div>
+            <div class="info-card">
+                <h3>涨跌幅</h3>
+                <div class="value" id="priceChangePercent">0.00%</div>
+            </div>
+            <div class="info-card">
+                <h3>成交量</h3>
+                <div class="value" id="volume">1000</div>
+            </div>
+        </div>
+
+        <div class="chart-container" id="chartContainer">
+            <canvas id="klineCanvas"></canvas>
+            <div class="price-tag" id="priceTag">¥100.00</div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-pump" id="pumpBtn">🚀 暴涨</button>
+            <button class="btn btn-crash" id="crashBtn">💀 崩盘</button>
+            <button class="btn btn-reset" id="resetBtn">🔄 重置</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('klineCanvas');
+        const ctx = canvas.getContext('2d');
+        const chartContainer = document.getElementById('chartContainer');
+        const currentPriceEl = document.getElementById('currentPrice');
+        const priceChangeEl = document.getElementById('priceChange');
+        const priceChangePercentEl = document.getElementById('priceChangePercent');
+        const volumeEl = document.getElementById('volume');
+        const priceTag = document.getElementById('priceTag');
+        const pumpBtn = document.getElementById('pumpBtn');
+        const crashBtn = document.getElementById('crashBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const effects = document.getElementById('effects');
+        const screenFlash = document.getElementById('screenFlash');
+        const pumpText = document.getElementById('pumpText');
+        const crashText = document.getElementById('crashText');
+
+        let basePrice = 100;
+        let currentPrice = basePrice;
+        let openPrice = basePrice;
+        let highPrice = basePrice;
+        let lowPrice = basePrice;
+        let previousPrice = basePrice;
+        let initialPrice = basePrice;
+        let volume = 1000;
+        let animationId;
+        let isPumping = false;
+        let isCrashing = false;
+        let pumpDirection = 1;
+        let crashDirection = -1;
+        let frameCount = 0;
+
+        const candlestickCount = 50;
+        const candlesticks = [];
+
+        function initCanvas() {
+            const rect = chartContainer.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        function initCandlesticks() {
+            candlesticks.length = 0;
+            let price = basePrice;
+            
+            for (let i = 0; i < candlestickCount; i++) {
+                const open = price;
+                const change = (Math.random() - 0.5) * 5;
+                const close = open + change;
+                const high = Math.max(open, close) + Math.random() * 3;
+                const low = Math.min(open, close) - Math.random() * 3;
+                const vol = Math.floor(800 + Math.random() * 1400);
+                
+                candlesticks.push({
+                    open: open,
+                    high: high,
+                    low: low,
+                    close: close,
+                    volume: vol,
+                    isGreen: close >= open
+                });
+                
+                price = close;
+            }
+            
+            currentPrice = price;
+            previousPrice = price;
+            openPrice = price;
+            highPrice = price;
+            lowPrice = price;
+            initialPrice = basePrice;
+        }
+
+        function updatePrice(change) {
+            previousPrice = currentPrice;
+            currentPrice += change;
+            
+            if (currentPrice > highPrice) highPrice = currentPrice;
+            if (currentPrice < lowPrice) lowPrice = currentPrice;
+            
+            volume = Math.floor(800 + Math.random() * 1400);
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const priceChange = currentPrice - initialPrice;
+            const priceChangePercent = (priceChange / initialPrice) * 100;
+            
+            currentPriceEl.textContent = currentPrice.toFixed(2);
+            priceChangeEl.textContent = (priceChange >= 0 ? '+' : '') + priceChange.toFixed(2);
+            priceChangePercentEl.textContent = (priceChangePercent >= 0 ? '+' : '') + priceChangePercent.toFixed(2) + '%';
+            volumeEl.textContent = volume.toLocaleString();
+            
+            if (priceChange >= 0) {
+                currentPriceEl.style.color = '#00ff88';
+                currentPriceEl.style.textShadow = '0 0 10px rgba(0, 255, 136, 0.5)';
+                priceChangeEl.className = 'value';
+                priceChangePercentEl.style.color = '#00ff88';
+                priceTag.className = 'price-tag';
+                priceTag.textContent = '¥' + currentPrice.toFixed(2);
+            } else {
+                currentPriceEl.style.color = '#ff4757';
+                currentPriceEl.style.textShadow = '0 0 10px rgba(255, 71, 87, 0.5)';
+                priceChangeEl.className = 'value negative';
+                priceChangePercentEl.style.color = '#ff4757';
+                priceTag.className = 'price-tag negative';
+                priceTag.textContent = '¥' + currentPrice.toFixed(2);
+            }
+        }
+
+        function addCandlestick() {
+            const isGreen = currentPrice >= previousPrice;
+            
+            candlesticks.shift();
+            candlesticks.push({
+                open: previousPrice,
+                high: Math.max(previousPrice, currentPrice, highPrice),
+                low: Math.min(previousPrice, currentPrice, lowPrice),
+                close: currentPrice,
+                volume: volume,
+                isGreen: isGreen
+            });
+            
+            openPrice = currentPrice;
+            highPrice = currentPrice;
+            lowPrice = currentPrice;
+        }
+
+        function getPriceRange() {
+            let min = Infinity;
+            let max = -Infinity;
+            
+            candlesticks.forEach(candle => {
+                min = Math.min(min, candle.low);
+                max = Math.max(max, candle.high);
+            });
+            
+            const padding = (max - min) * 0.1;
+            return {
+                min: min - padding,
+                max: max + padding
+            };
+        }
+
+        function drawGrid() {
+            const range = getPriceRange();
+            const padding = { top: 50, right: 80, bottom: 100, left: 20 };
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            
+            for (let i = 0; i <= 5; i++) {
+                const y = padding.top + (canvas.height - padding.top - padding.bottom) * (i / 5);
+                ctx.beginPath();
+                ctx.moveTo(padding.left, y);
+                ctx.lineTo(canvas.width - padding.right, y);
+                ctx.stroke();
+                
+                const price = range.max - (range.max - range.min) * (i / 5);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'right';
+                ctx.fillText(price.toFixed(2), canvas.width - padding.right + 10, y + 4);
+            }
+        }
+
+        function drawCandlesticks() {
+            const range = getPriceRange();
+            const padding = { top: 50, right: 80, bottom: 100, left: 20 };
+            const chartWidth = canvas.width - padding.left - padding.right;
+            const chartHeight = canvas.height - padding.top - padding.bottom;
+            const candleWidth = (chartWidth / candlestickCount) * 0.7;
+            const gap = chartWidth / candlestickCount;
+            
+            candlesticks.forEach((candle, index) => {
+                const x = padding.left + index * gap + gap / 2;
+                
+                const openY = padding.top + chartHeight * (1 - (candle.open - range.min) / (range.max - range.min));
+                const closeY = padding.top + chartHeight * (1 - (candle.close - range.min) / (range.max - range.min));
+                const highY = padding.top + chartHeight * (1 - (candle.high - range.min) / (range.max - range.min));
+                const lowY = padding.top + chartHeight * (1 - (candle.low - range.min) / (range.max - range.min));
+                
+                const color = candle.isGreen ? '#00ff88' : '#ff4757';
+                const shadowColor = candle.isGreen ? 'rgba(0, 255, 136, 0.7)' : 'rgba(255, 71, 87, 0.7)';
+                
+                ctx.strokeStyle = shadowColor;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x, highY);
+                ctx.lineTo(x, lowY);
+                ctx.stroke();
+                
+                ctx.fillStyle = color;
+                const bodyTop = Math.min(openY, closeY);
+                const bodyHeight = Math.abs(closeY - openY) || 1;
+                ctx.fillRect(x - candleWidth / 2, bodyTop, candleWidth, bodyHeight);
+            });
+        }
+
+        function drawVolume() {
+            const padding = { top: 50, right: 80, bottom: 100, left: 20 };
+            const chartWidth = canvas.width - padding.left - padding.right;
+            const volumeHeight = 60;
+            const gap = chartWidth / candlestickCount;
+            const barWidth = (chartWidth / candlestickCount) * 0.7;
+            
+            let maxVolume = 0;
+            candlesticks.forEach(candle => {
+                maxVolume = Math.max(maxVolume, candle.volume);
+            });
+            
+            candlesticks.forEach((candle, index) => {
+                const x = padding.left + index * gap + gap / 2;
+                const height = (candle.volume / maxVolume) * (volumeHeight - 10);
+                const y = canvas.height - padding.bottom + 10 + (volumeHeight - 10 - height);
+                
+                const color = candle.isGreen ? 'rgba(0, 255, 136, 0.5)' : 'rgba(255, 71, 87, 0.5)';
+                ctx.fillStyle = color;
+                ctx.fillRect(x - barWidth / 2, y, barWidth, height);
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            drawCandlesticks();
+            drawVolume();
+        }
+
+        function animateNormal() {
+            frameCount++;
+            
+            const change = (Math.random() - 0.5) * 2;
+            updatePrice(change);
+            
+            if (frameCount % 30 === 0) {
+                addCandlestick();
+                frameCount = 0;
+            }
+            
+            draw();
+            animationId = requestAnimationFrame(animateNormal);
+        }
+
+        function animatePump() {
+            frameCount++;
+            
+            const baseChange = 5 * pumpDirection;
+            const randomFactor = Math.random() * 3;
+            const change = baseChange + randomFactor;
+            
+            updatePrice(change);
+            
+            if (frameCount % 15 === 0) {
+                addCandlestick();
+            }
+            
+            if (frameCount === 5) {
+                createParticles('green');
+            }
+            
+            if (frameCount === 100) {
+                isPumping = false;
+                pumpDirection = 1;
+                frameCount = 0;
+                enableButtons();
+                startNormalAnimation();
+                return;
+            }
+            
+            if (frameCount > 60) {
+                pumpDirection = Math.random() > 0.3 ? 1 : -0.5;
+            }
+            
+            draw();
+            animationId = requestAnimationFrame(animatePump);
+        }
+
+        function animateCrash() {
+            frameCount++;
+            
+            const baseChange = 5 * crashDirection;
+            const randomFactor = Math.random() * 3;
+            const change = baseChange - randomFactor;
+            
+            updatePrice(change);
+            
+            if (frameCount % 15 === 0) {
+                addCandlestick();
+            }
+            
+            if (frameCount === 5) {
+                createParticles('red');
+            }
+            
+            if (frameCount === 100) {
+                isCrashing = false;
+                crashDirection = -1;
+                frameCount = 0;
+                enableButtons();
+                startNormalAnimation();
+                return;
+            }
+            
+            if (frameCount > 60) {
+                crashDirection = Math.random() > 0.3 ? -1 : 0.5;
+            }
+            
+            draw();
+            animationId = requestAnimationFrame(animateCrash);
+        }
+
+        function createParticles(color) {
+            const particleCount = 30;
+            const colors = color === 'green' 
+                ? ['#00ff88', '#00d9ff', '#00ffcc', '#88ff00', '#ccff00']
+                : ['#ff4757', '#ff6b6b', '#ff8888', '#ff4444', '#ff0000'];
+            
+            for (let i = 0; i < particleCount; i++) {
+                setTimeout(() => {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.textContent = color === 'green' ? ['🚀', '📈', '💰', '💎', '🔥'][Math.floor(Math.random() * 5)] 
+                                                              : ['💀', '📉', '💔', '🔥', '😱'][Math.floor(Math.random() * 5)];
+                    particle.style.left = Math.random() * window.innerWidth + 'px';
+                    particle.style.top = Math.random() * window.innerHeight + 'px';
+                    particle.style.fontSize = (20 + Math.random() * 30) + 'px';
+                    particle.style.color = colors[Math.floor(Math.random() * colors.length)];
+                    particle.style.textShadow = `0 0 20px ${colors[Math.floor(Math.random() * colors.length)]}`;
+                    
+                    effects.appendChild(particle);
+                    
+                    setTimeout(() => {
+                        particle.remove();
+                    }, 3000);
+                }, i * 100);
+            }
+        }
+
+        function triggerPumpEffect() {
+            chartContainer.classList.add('pumping');
+            setTimeout(() => chartContainer.classList.remove('pumping'), 500);
+            
+            screenFlash.style.background = 'rgba(0, 255, 136, 0.3)';
+            screenFlash.classList.add('active');
+            setTimeout(() => screenFlash.classList.remove('active'), 500);
+            
+            pumpText.classList.add('active');
+            setTimeout(() => pumpText.classList.remove('active'), 1500);
+        }
+
+        function triggerCrashEffect() {
+            chartContainer.classList.add('shaking');
+            setTimeout(() => chartContainer.classList.remove('shaking'), 500);
+            
+            screenFlash.style.background = 'rgba(255, 71, 87, 0.3)';
+            screenFlash.classList.add('active');
+            setTimeout(() => screenFlash.classList.remove('active'), 500);
+            
+            crashText.classList.add('active');
+            setTimeout(() => crashText.classList.remove('active'), 1500);
+        }
+
+        function disableButtons() {
+            pumpBtn.disabled = true;
+            crashBtn.disabled = true;
+            resetBtn.disabled = true;
+            pumpBtn.style.opacity = '0.5';
+            crashBtn.style.opacity = '0.5';
+            resetBtn.style.opacity = '0.5';
+            pumpBtn.style.cursor = 'not-allowed';
+            crashBtn.style.cursor = 'not-allowed';
+            resetBtn.style.cursor = 'not-allowed';
+        }
+
+        function enableButtons() {
+            pumpBtn.disabled = false;
+            crashBtn.disabled = false;
+            resetBtn.disabled = false;
+            pumpBtn.style.opacity = '1';
+            crashBtn.style.opacity = '1';
+            resetBtn.style.opacity = '1';
+            pumpBtn.style.cursor = 'pointer';
+            crashBtn.style.cursor = 'pointer';
+            resetBtn.style.cursor = 'pointer';
+        }
+
+        function startNormalAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            frameCount = 0;
+            animationId = requestAnimationFrame(animateNormal);
+        }
+
+        function startPumpAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            isPumping = true;
+            frameCount = 0;
+            triggerPumpEffect();
+            animationId = requestAnimationFrame(animatePump);
+        }
+
+        function startCrashAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            isCrashing = true;
+            frameCount = 0;
+            triggerCrashEffect();
+            animationId = requestAnimationFrame(animateCrash);
+        }
+
+        function reset() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            
+            currentPrice = basePrice;
+            previousPrice = basePrice;
+            openPrice = basePrice;
+            highPrice = basePrice;
+            lowPrice = basePrice;
+            initialPrice = basePrice;
+            volume = 1000;
+            frameCount = 0;
+            isPumping = false;
+            isCrashing = false;
+            pumpDirection = 1;
+            crashDirection = -1;
+            
+            initCandlesticks();
+            updateDisplay();
+            enableButtons();
+            startNormalAnimation();
+        }
+
+        pumpBtn.addEventListener('click', () => {
+            if (!isPumping && !isCrashing) {
+                disableButtons();
+                startPumpAnimation();
+            }
+        });
+
+        crashBtn.addEventListener('click', () => {
+            if (!isPumping && !isCrashing) {
+                disableButtons();
+                startCrashAnimation();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            reset();
+        });
+
+        window.addEventListener('resize', () => {
+            initCanvas();
+            draw();
+        });
+
+        initCanvas();
+        initCandlesticks();
+        updateDisplay();
+        draw();
+        startNormalAnimation();
+    </script>
+</body>
+</html>
